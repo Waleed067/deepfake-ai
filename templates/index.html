@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepFake AI Detection Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        main {
+            position: relative;
+            z-index: 2;
+        }
+
+        .glass-morphism {
+            background: rgba(17, 24, 39, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 16px;
+        }
+
+        .gradient-button {
+            background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+            transition: all 0.3s ease;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .gradient-button:hover {
+            background: linear-gradient(135deg, #a78bfa, #60a5fa);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(139, 92, 246, 0.3);
+        }
+
+        .gradient-button:active {
+            transform: translateY(0);
+        }
+
+        .gradient-button.inactive {
+            background: rgba(75, 85, 99, 0.5);
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .tab-button {
+            position: relative;
+            font-weight: 600;
+            padding: 12px 24px;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button:hover {
+            color: #8b5cf6;
+        }
+
+        .tab-button.active {
+            color: #8b5cf6;
+        }
+
+        .tab-button.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+            border-radius: 2px;
+        }
+
+        .card {
+            background: rgba(31, 41, 55, 0.6);
+            border: 1px solid rgba(139, 92, 246, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(139, 92, 246, 0.4);
+            box-shadow: 0 8px 16px rgba(139, 92, 246, 0.15);
+        }
+
+        .label-real {
+            color: #4ade80;
+            font-weight: 600;
+        }
+
+        .label-fake {
+            color: #f87171;
+            font-weight: 600;
+        }
+
+        .confidence-bar {
+            height: 8px;
+            background: rgba(139, 92, 246, 0.2);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .confidence-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            transition: width 0.5s ease;
+            border-radius: 4px;
+        }
+
+        .confidence-bar.real .confidence-bar-fill {
+            background: linear-gradient(90deg, #4ade80, #22c55e);
+        }
+
+        .confidence-bar.fake .confidence-bar-fill {
+            background: linear-gradient(90deg, #f87171, #ef4444);
+        }
+
+        .loader {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+            text-align: center;
+        }
+
+        .loader.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid rgba(139, 92, 246, 0.3);
+            border-top: 4px solid #8b5cf6;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loader-backdrop {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 999;
+        }
+
+        .loader-backdrop.active {
+            display: block;
+        }
+
+        .upload-box {
+            border: 2px dashed rgba(139, 92, 246, 0.4);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(139, 92, 246, 0.05);
+        }
+
+        .upload-box:hover {
+            border-color: rgba(139, 92, 246, 0.8);
+            background: rgba(139, 92, 246, 0.1);
+        }
+
+        .upload-box.dragover {
+            border-color: #8b5cf6;
+            background: rgba(139, 92, 246, 0.15);
+        }
+
+        .file-preview {
+            margin-top: 12px;
+            border-radius: 8px;
+            overflow: hidden;
+            max-height: 300px;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .file-preview img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .file-preview video {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .file-name {
+            color: #8b5cf6;
+            font-size: 14px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        .modal-hidden {
+            display: none !important;
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, rgba(31, 41, 55, 0.8), rgba(17, 24, 39, 0.8));
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+
+        .result-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+            margin-top: 12px;
+        }
+
+        .result-badge.real {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.5);
+        }
+
+        .result-badge.fake {
+            background: rgba(248, 113, 113, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(248, 113, 113, 0.5);
+        }
+
+        .result-badge.unknown {
+            background: rgba(148, 163, 184, 0.2);
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.5);
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .grid-cols-2 {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="loader-backdrop" id="loaderBackdrop"></div>
+    <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p class="text-white font-semibold">Processing...</p>
+    </div>
+
+    <main class="min-h-screen py-8 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-6xl mx-auto">
+            <!-- Header -->
+            <div class="mb-12 text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl glass-morphism mb-4">
+                    <span class="text-2xl">🔍</span>
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-purple-500 bg-clip-text text-transparent mb-2">
+                    DeepFake Detection
+                </h1>
+                <p class="text-gray-400 text-lg">AI-Powered Authenticity Analysis</p>
+            </div>
+
+            <!-- Mode Selector -->
+            <div class="glass-morphism mb-8 p-2 inline-flex rounded-lg w-full sm:w-auto">
+                <button class="tab-button active" data-mode="single" onclick="switchMode('single')">
+                    📸 Single Image
+                </button>
+                <button class="tab-button" data-mode="compare" onclick="switchMode('compare')">
+                    ⚖️ Compare
+                </button>
+                <button class="tab-button" data-mode="video" onclick="switchMode('video')">
+                    🎬 Video
+                </button>
+            </div>
+
+            <!-- Single Mode -->
+            <div id="mode-single" class="mode-content">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                    <!-- Upload Section -->
+                    <div class="lg:col-span-2">
+                        <div class="card">
+                            <h2 class="text-xl font-bold mb-6 flex items-center">
+                                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-sm mr-3">1</span>
+                                Upload Image
+                            </h2>
+                            <div class="upload-box" id="upload-single" onclick="document.getElementById('file-single').click()">
+                                <p class="text-gray-400 text-sm">📁 Click to upload or drag & drop</p>
+                                <p class="text-xs text-gray-500 mt-2">PNG, JPG, GIF up to 50MB</p>
+                                <input type="file" id="file-single" accept="image/*" style="display: none;" onchange="handleFileSelect(event, 'single')">
+                            </div>
+                            <div id="file-preview-single"></div>
+                            <div class="error-message" id="error-single"></div>
+                        </div>
+                    </div>
+
+                    <!-- Info -->
+                    <div class="card">
+                        <h3 class="text-lg font-bold mb-4">💡 About</h3>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Upload an image to detect if it's real or deepfake. The system analyzes facial features and patterns to determine authenticity.
+                        </p>
+                        <div class="mt-6 space-y-2 text-sm">
+                            <p><span class="text-green-400">✓</span> Instant results</p>
+                            <p><span class="text-green-400">✓</span> High accuracy</p>
+                            <p><span class="text-green-400">✓</span> Private & secure</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div class="flex justify-center mb-8">
+                    <button class="gradient-button px-12 py-4 rounded-lg text-white text-lg" onclick="analyzeSingle()">
+                        🚀 Analyze Image
+                    </button>
+                </div>
+
+                <!-- Results -->
+                <div id="results-single" style="display: none;">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold mb-6">📊 Analysis Results</h2>
+                        <div id="single-result-content"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compare Mode -->
+            <div id="mode-compare" class="mode-content modal-hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <!-- Image 1 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-6 flex items-center">
+                            <span class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-sm mr-3">1</span>
+                            Image 1
+                        </h2>
+                        <div class="upload-box" onclick="document.getElementById('file-compare1').click()">
+                            <p class="text-gray-400 text-sm">📁 Click to upload</p>
+                            <input type="file" id="file-compare1" accept="image/*" style="display: none;" onchange="handleFileSelect(event, 'compare1')">
+                        </div>
+                        <div id="file-preview-compare1"></div>
+                        <div class="error-message" id="error-compare1"></div>
+                    </div>
+
+                    <!-- Image 2 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-6 flex items-center">
+                            <span class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-sm mr-3">2</span>
+                            Image 2
+                        </h2>
+                        <div class="upload-box" onclick="document.getElementById('file-compare2').click()">
+                            <p class="text-gray-400 text-sm">📁 Click to upload</p>
+                            <input type="file" id="file-compare2" accept="image/*" style="display: none;" onchange="handleFileSelect(event, 'compare2')">
+                        </div>
+                        <div id="file-preview-compare2"></div>
+                        <div class="error-message" id="error-compare2"></div>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div class="flex justify-center mb-8">
+                    <button class="gradient-button px-12 py-4 rounded-lg text-white text-lg" onclick="analyzeCompare()">
+                        ⚖️ Compare Images
+                    </button>
+                </div>
+
+                <!-- Results -->
+                <div id="results-compare" style="display: none;">
+                    <h2 class="text-2xl font-bold mb-6">📊 Comparison Results</h2>
+                    <div id="compare-result-content"></div>
+                </div>
+            </div>
+
+            <!-- Video Mode -->
+            <div id="mode-video" class="mode-content modal-hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                    <!-- Upload Section -->
+                    <div class="lg:col-span-2">
+                        <div class="card">
+                            <h2 class="text-xl font-bold mb-6 flex items-center">
+                                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-sm mr-3">1</span>
+                                Upload Video
+                            </h2>
+                            <div class="upload-box" id="upload-video" onclick="document.getElementById('file-video').click()">
+                                <p class="text-gray-400 text-sm">🎥 Click to upload video</p>
+                                <p class="text-xs text-gray-500 mt-2">MP4, AVI, MOV up to 100MB</p>
+                                <input type="file" id="file-video" accept="video/*" style="display: none;" onchange="handleFileSelect(event, 'video')">
+                            </div>
+                            <div id="file-preview-video"></div>
+                            <div class="error-message" id="error-video"></div>
+                        </div>
+                    </div>
+
+                    <!-- Info -->
+                    <div class="card">
+                        <h3 class="text-lg font-bold mb-4">💡 Video Analysis</h3>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Uploads a video and analyzes multiple frames to detect deepfake content.
+                        </p>
+                        <div class="mt-6 space-y-2 text-sm">
+                            <p><span class="text-green-400">✓</span> Frame extraction</p>
+                            <p><span class="text-green-400">✓</span> Per-frame detection</p>
+                            <p><span class="text-green-400">✓</span> Fake ratio calculation</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div class="flex justify-center mb-8">
+                    <button class="gradient-button px-12 py-4 rounded-lg text-white text-lg" onclick="analyzeVideo()">
+                        🎬 Analyze Video
+                    </button>
+                </div>
+
+                <!-- Results -->
+                <div id="results-video" style="display: none;">
+                    <h2 class="text-2xl font-bold mb-6">📊 Video Analysis Results</h2>
+                    <div id="video-result-content"></div>
+                </div>
+            </div>
+
+            <!-- Global Chart -->
+            <div id="chart-container" style="display: none;" class="mt-12">
+                <div class="card">
+                    <h3 class="text-xl font-bold mb-6">📈 Chart</h3>
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="resultChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentMode = 'single';
+        let fileData = {
+            single: null,
+            compare1: null,
+            compare2: null,
+            video: null
+        };
+        let chartInstance = null;
+
+        // Mode switching
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // Update tabs
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+            
+            // Show/hide content
+            document.querySelectorAll('.mode-content').forEach(el => {
+                el.classList.add('modal-hidden');
+            });
+            document.getElementById(`mode-${mode}`).classList.remove('modal-hidden');
+            
+            // Hide results
+            document.querySelectorAll('[id^="results-"]').forEach(el => {
+                el.style.display = 'none';
+            });
+            document.getElementById('chart-container').style.display = 'none';
+            
+            // Clear file data
+            fileData[mode] = null;
+        }
+
+        // File selection
+        function handleFileSelect(event, target) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            // Validate file size
+            const maxSize = target === 'video' ? 100 * 1024 * 1024 : 50 * 1024 * 1024;
+            if (file.size > maxSize) {
+                showError(target, `File too large (max ${maxSize / 1024 / 1024}MB)`);
+                return;
+            }
+            
+            fileData[target] = file;
+            clearError(target);
+            displayFilePreview(file, target);
+        }
+
+        // Display file preview
+        function displayFilePreview(file, target) {
+            const previewId = `file-preview-${target}`;
+            const previewContainer = document.getElementById(previewId);
+            previewContainer.innerHTML = '';
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const div = document.createElement('div');
+                div.className = 'file-preview';
+                
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    div.appendChild(img);
+                } else if (file.type.startsWith('video/')) {
+                    const video = document.createElement('video');
+                    video.src = e.target.result;
+                    video.controls = true;
+                    div.appendChild(video);
+                }
+                
+                const name = document.createElement('p');
+                name.className = 'file-name';
+                name.textContent = '✓ ' + file.name;
+                div.appendChild(name);
+                previewContainer.appendChild(div);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Show/clear errors
+        function showError(target, message) {
+            const errorEl = document.getElementById(`error-${target}`);
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.add('show');
+            }
+        }
+
+        function clearError(target) {
+            const errorEl = document.getElementById(`error-${target}`);
+            if (errorEl) {
+                errorEl.classList.remove('show');
+                errorEl.textContent = '';
+            }
+        }
+
+        // Loader control
+        function showLoader() {
+            document.getElementById('loader').classList.add('active');
+            document.getElementById('loaderBackdrop').classList.add('active');
+        }
+
+        function hideLoader() {
+            document.getElementById('loader').classList.remove('active');
+            document.getElementById('loaderBackdrop').classList.remove('active');
+        }
+
+        // Analyze Single
+        async function analyzeSingle() {
+            if (!fileData.single) {
+                showError('single', 'Please upload an image');
+                return;
+            }
+            
+            showLoader();
+            clearError('single');
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', fileData.single);
+                
+                const response = await fetch('/api/single', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Analysis failed');
+                }
+                
+                const result = await response.json();
+                displaySingleResults(result);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('single', error.message || 'Analysis failed');
+            } finally {
+                hideLoader();
+            }
+        }
+
+        // Display Single Results
+        function displaySingleResults(result) {
+            const resultsDiv = document.getElementById('results-single');
+            const contentDiv = document.getElementById('single-result-content');
+            contentDiv.innerHTML = '';
+            
+            if (result.type === 'single') {
+                const res = result.result;
+                contentDiv.innerHTML = `
+                    <div class="result-card fade-in">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-gray-400 text-sm mb-2">Detection Result</p>
+                                <p class="text-3xl font-bold">
+                                    <span class="${res.label === 'Real' ? 'label-real' : 'label-fake'}">
+                                        ${res.label}
+                                    </span>
+                                </p>
+                            </div>
+                            <span class="result-badge ${res.label.toLowerCase()}">${res.label}</span>
+                        </div>
+                        <p class="text-gray-400 mb-4">Confidence: <span class="text-white font-semibold">${(res.confidence * 100).toFixed(1)}%</span></p>
+                        <div class="confidence-bar ${res.label.toLowerCase()}">
+                            <div class="confidence-bar-fill" style="width: ${res.confidence * 100}%"></div>
+                        </div>
+                    </div>
+                `;
+            } else if (result.type === 'split') {
+                const { left, right, left_label, right_label, left_confidence, right_confidence, method, same_image } = result;
+                const methodText = method === 'faces' ? 'Two faces detected and analyzed separately.' : 'Image split into left/right halves for analysis.';
+                const similarityText = same_image ? 'The left and right halves appear visually very similar, so the model returned the same result for both.' : '';
+                contentDiv.innerHTML = `
+                    <div class="card mb-6">
+                        <p class="text-gray-400 text-sm mb-2">Analysis method</p>
+                        <p class="text-white text-sm">${methodText}</p>
+                        ${same_image ? `<p class="text-yellow-300 text-sm mt-2">${similarityText}</p>` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="result-card fade-in">
+                            <p class="text-gray-400 text-sm mb-2">Left Side</p>
+                            <p class="text-2xl font-bold mb-2">
+                                <span class="${left_label === 'Real' ? 'label-real' : 'label-fake'}">
+                                    ${left_label}
+                                </span>
+                            </p>
+                            <p class="text-gray-400 mb-4">Confidence: <span class="text-white font-semibold">${(left_confidence * 100).toFixed(1)}%</span></p>
+                            <div class="confidence-bar ${left_label.toLowerCase()}">
+                                <div class="confidence-bar-fill" style="width: ${left_confidence * 100}%"></div>
+                            </div>
+                            <span class="result-badge ${left_label.toLowerCase()}">${left_label}</span>
+                        </div>
+                        <div class="result-card fade-in">
+                            <p class="text-gray-400 text-sm mb-2">Right Side</p>
+                            <p class="text-2xl font-bold mb-2">
+                                <span class="${right_label === 'Real' ? 'label-real' : 'label-fake'}">
+                                    ${right_label}
+                                </span>
+                            </p>
+                            <p class="text-gray-400 mb-4">Confidence: <span class="text-white font-semibold">${(right_confidence * 100).toFixed(1)}%</span></p>
+                            <div class="confidence-bar ${right_label.toLowerCase()}">
+                                <div class="confidence-bar-fill" style="width: ${right_confidence * 100}%"></div>
+                            </div>
+                            <span class="result-badge ${right_label.toLowerCase()}">${right_label}</span>
+                        </div>
+                    </div>
+                `;
+                
+                drawChart([left_confidence * 100, right_confidence * 100], ['Left Side', 'Right Side']);
+            }
+            
+            resultsDiv.style.display = 'block';
+        }
+
+        // Analyze Compare
+        async function analyzeCompare() {
+            if (!fileData.compare1 || !fileData.compare2) {
+                showError('compare1', 'Please upload both images');
+                return;
+            }
+            
+            showLoader();
+            clearError('compare1');
+            clearError('compare2');
+            
+            try {
+                const formData = new FormData();
+                formData.append('file1', fileData.compare1);
+                formData.append('file2', fileData.compare2);
+                
+                const response = await fetch('/api/compare', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Comparison failed');
+                }
+                
+                const result = await response.json();
+                displayCompareResults(result);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('compare1', error.message || 'Comparison failed');
+            } finally {
+                hideLoader();
+            }
+        }
+
+        // Display Compare Results
+        function displayCompareResults(result) {
+            const resultsDiv = document.getElementById('results-compare');
+            const contentDiv = document.getElementById('compare-result-content');
+            
+            const img1 = result.image1;
+            const img2 = result.image2;
+            const moreFakeImage = result.more_fake;
+            
+            const isTie = moreFakeImage === 'tie';
+            contentDiv.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="result-card fade-in ${moreFakeImage === 'image1' ? 'border-red-500 border-2' : ''}">
+                        <p class="text-gray-400 text-sm mb-2">Image 1</p>
+                        <p class="text-2xl font-bold mb-2">
+                            <span class="${img1.label === 'Real' ? 'label-real' : 'label-fake'}">
+                                ${img1.label}
+                            </span>
+                        </p>
+                        <p class="text-gray-400 mb-2">Confidence: <span class="text-white font-semibold">${(img1.confidence * 100).toFixed(1)}%</span></p>
+                        <p class="text-gray-400 mb-4">Fake Score: <span class="text-white font-semibold">${(img1.fake_score * 100).toFixed(1)}%</span></p>
+                        <div class="confidence-bar fake">
+                            <div class="confidence-bar-fill" style="width: ${img1.fake_score * 100}%"></div>
+                        </div>
+                        <span class="result-badge ${img1.label.toLowerCase()}">${img1.label}</span>
+                    </div>
+                    <div class="result-card fade-in ${moreFakeImage === 'image2' ? 'border-red-500 border-2' : ''}">
+                        <p class="text-gray-400 text-sm mb-2">Image 2</p>
+                        <p class="text-2xl font-bold mb-2">
+                            <span class="${img2.label === 'Real' ? 'label-real' : 'label-fake'}">
+                                ${img2.label}
+                            </span>
+                        </p>
+                        <p class="text-gray-400 mb-2">Confidence: <span class="text-white font-semibold">${(img2.confidence * 100).toFixed(1)}%</span></p>
+                        <p class="text-gray-400 mb-4">Fake Score: <span class="text-white font-semibold">${(img2.fake_score * 100).toFixed(1)}%</span></p>
+                        <div class="confidence-bar fake">
+                            <div class="confidence-bar-fill" style="width: ${img2.fake_score * 100}%"></div>
+                        </div>
+                        <span class="result-badge ${img2.label.toLowerCase()}">${img2.label}</span>
+                    </div>
+                </div>
+                
+                <div class="card mb-8">
+                    <p class="text-lg font-bold">
+                        <span class="text-red-400">🔴</span>
+                        ${isTie ? 'Both images are equally likely' : moreFakeImage === 'image1' ? 'Image 1 is MORE LIKELY TO BE FAKE' : 'Image 2 is MORE LIKELY TO BE FAKE'}
+                    </p>
+                    <p class="text-gray-400 mt-3">Difference: ${(result.difference * 100).toFixed(1)}%</p>
+                </div>
+            `;
+            
+            drawChart(
+                [img1.fake_score * 100, img2.fake_score * 100],
+                ['Image 1', 'Image 2']
+            );
+            
+            resultsDiv.style.display = 'block';
+        }
+
+        // Analyze Video
+        async function analyzeVideo() {
+            if (!fileData.video) {
+                showError('video', 'Please upload a video');
+                return;
+            }
+            
+            showLoader();
+            clearError('video');
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', fileData.video);
+                
+                const response = await fetch('/api/single', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Video analysis failed');
+                }
+                
+                const result = await response.json();
+                displayVideoResults(result);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('video', error.message || 'Video analysis failed');
+            } finally {
+                hideLoader();
+            }
+        }
+
+        // Display Video Results
+        function displayVideoResults(result) {
+            const resultsDiv = document.getElementById('results-video');
+            const contentDiv = document.getElementById('video-result-content');
+            
+            const fakeCount = result.fake_count;
+            const realCount = result.real_count;
+            const totalFrames = result.total_frames;
+            const fakePercentage = result.fake_percentage;
+            
+            contentDiv.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="result-card fade-in">
+                        <p class="text-gray-400 text-sm mb-2">Fake Frames</p>
+                        <p class="text-4xl font-bold text-red-400">${fakeCount}</p>
+                        <p class="text-gray-500 text-sm mt-2">out of ${totalFrames}</p>
+                    </div>
+                    <div class="result-card fade-in">
+                        <p class="text-gray-400 text-sm mb-2">Real Frames</p>
+                        <p class="text-4xl font-bold text-green-400">${realCount}</p>
+                        <p class="text-gray-500 text-sm mt-2">out of ${totalFrames}</p>
+                    </div>
+                    <div class="result-card fade-in">
+                        <p class="text-gray-400 text-sm mb-2">Fake Ratio</p>
+                        <p class="text-4xl font-bold text-yellow-400">${fakePercentage}%</p>
+                        <p class="text-gray-500 text-sm mt-2">of total content</p>
+                    </div>
+                </div>
+                
+                <div class="card mb-8">
+                    <p class="text-gray-400 mb-3">Overall Assessment</p>
+                    ${fakePercentage > 70 ? '<p class="text-red-400 font-bold text-lg">🔴 HIGH RISK - Likely Contains Deepfake Content</p>' : 
+                      fakePercentage > 30 ? '<p class="text-yellow-400 font-bold text-lg">🟡 MEDIUM RISK - Some Suspicious Frames Detected</p>' : 
+                      '<p class="text-green-400 font-bold text-lg">🟢 LOW RISK - Appears to be Authentic</p>'}
+                </div>
+            `;
+            
+            drawChart([realCount, fakeCount], ['Real Frames', 'Fake Frames']);
+            resultsDiv.style.display = 'block';
+        }
+
+        // Chart drawing
+        function drawChart(values, labels) {
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            const isVideoChart = labels[0] === 'Real Frames';
+            
+            chartInstance = new Chart(ctx, {
+                type: isVideoChart ? 'doughnut' : 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: isVideoChart ? 'Frames' : 'Confidence %',
+                        data: values,
+                        backgroundColor: isVideoChart ? 
+                            ['rgba(74, 222, 128, 0.5)', 'rgba(248, 113, 113, 0.5)'] :
+                            ['rgba(139, 92, 246, 0.6)', 'rgba(59, 130, 246, 0.6)'],
+                        borderColor: isVideoChart ?
+                            ['rgba(74, 222, 128, 1)', 'rgba(248, 113, 113, 1)'] :
+                            ['rgba(139, 92, 246, 1)', 'rgba(59, 130, 246, 1)'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#cbd5e1',
+                                font: { size: 12 }
+                            }
+                        }
+                    },
+                    scales: isVideoChart ? {} : {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: 'rgba(139, 92, 246, 0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#cbd5e1' },
+                            grid: { color: 'rgba(139, 92, 246, 0.1)' }
+                        }
+                    }
+                }
+            });
+            
+            document.getElementById('chart-container').style.display = 'block';
+        }
+
+        // Drag and drop
+        document.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            document.querySelectorAll('.upload-box').forEach(box => {
+                box.classList.add('dragover');
+            });
+        });
+
+        document.addEventListener('dragleave', () => {
+            document.querySelectorAll('.upload-box').forEach(box => {
+                box.classList.remove('dragover');
+            });
+        });
+
+        document.addEventListener('drop', (e) => {
+            e.preventDefault();
+            document.querySelectorAll('.upload-box').forEach(box => {
+                box.classList.remove('dragover');
+            });
+        });
+    </script>
+</body>
+</html>
